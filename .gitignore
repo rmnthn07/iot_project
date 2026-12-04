@@ -9,3 +9,7 @@ Thumbs.db
 
 # Local-only network credentials and overrides
 firmware/include/config.local.h
+firmware/include/config.sim.local.h
+.env
+backend/.venv/
+backend/__pycache__/

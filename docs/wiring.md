@@ -11,13 +11,15 @@ pio run -e hardware
 ```
 
 Both environments compile the same source. They receive different device IDs so
-Phase 2 can give simulation and hardware separate MQTT topic namespaces. Keep
-Wi-Fi and broker credentials out of Git; Phase 1 does not connect to a network.
-For physical credentials, copy `firmware/include/config.example.h` to the
-ignored `firmware/include/config.local.h` and fill in the local values. The
-simulation profile uses `Wokwi-GUEST` and an empty Wi-Fi password. MQTT settings
-and the `smartroom` topic prefix already live in the central configuration, but
-are not used until Phase 2.
+Phase 2 uses separate MQTT topic namespaces for simulation and hardware. Keep
+Wi-Fi and broker credentials out of Git. For physical credentials, copy
+firmware/include/config.example.h to the ignored
+firmware/include/config.local.h; for Wokwi, copy it to
+firmware/include/config.sim.local.h. Fill in the Wi-Fi, authenticated MQTT
+broker, and broker CA certificate values. The Wokwi profile supplies
+Wokwi-GUEST and an empty Wi-Fi password; set only its broker values in the
+simulation config. A per-device client ID and smartroom/{device_id}/... topics
+keep the two streams separate.
 
 The Wokwi circuit is in `firmware/wokwi/diagram.json`. Build the `wokwi_sim`
 environment before launching it in Wokwi. The Wokwi component catalogue has a
@@ -89,11 +91,30 @@ Do not wire mains voltage on a breadboard prototype.
 - Temperature alerts trigger at 35 °C and clear below 33 °C. A sustained
   proximity alert is also enabled at 50 cm. Their buzzer patterns do not use
   `delay()` and temperature has priority if both alerts are active.
-- Serial output is schema-versioned JSON with the same field names planned for
-  MQTT telemetry. The shared serializer lives in `firmware/src/telemetry.cpp`
-  so Phase 2 can publish the same payload bytes instead of rebuilding the
-  contract in the network layer. MQTT transport, Wi-Fi reconnect logic, MQTT
-  command parsing, and acknowledgements belong to Phase 2.
+- Serial and MQTT output use the same schema-versioned JSON serializer in
+  `firmware/src/telemetry.cpp`. Wi-Fi and MQTT reconnect independently while
+  local automation keeps running.
+- Each device connects with its own ID and topics under
+  `smartroom/{device_id}/`. The device publishes telemetry and retained online
+  status, subscribes to its command topic, and reports command results on ack.
+
+## Phase 2 backend
+
+Copy `backend/.env.example` to `backend/.env`, fill in the broker host and
+credentials, then run from the repository root:
+
+```sh
+python -m venv backend/.venv
+backend/.venv/Scripts/python -m pip install -r backend/requirements.txt
+backend/.venv/Scripts/python -m uvicorn app:app --app-dir backend --host 0.0.0.0 --port 8000
+```
+
+The API tracks only the two registered devices, rejects invalid or duplicate
+telemetry, routes commands by device ID, waits for command acknowledgements,
+and streams device updates at `/ws/devices`. REST routes are
+`/api/devices`, `/api/devices/{device_id}/state`, and
+`POST /api/devices/{device_id}/commands`. With no broker configured, the API
+starts and reports devices offline.
 
 ## Local serial controls
 

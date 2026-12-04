@@ -7,6 +7,9 @@
 #if defined(ROOM_GUARDIAN_ALLOW_LOCAL_CONFIG) && __has_include("config.local.h")
 #include "config.local.h"
 #endif
+#if defined(ROOM_GUARDIAN_ALLOW_SIM_LOCAL_CONFIG) && __has_include("config.sim.local.h")
+#include "config.sim.local.h"
+#endif
 
 // Build environments set distinct IDs; shared firmware logic never branches
 // on simulation versus hardware beyond this identity and sensor selection.
@@ -46,6 +49,10 @@
 #define ROOM_GUARDIAN_MQTT_PASSWORD ""
 #endif
 
+#ifndef ROOM_GUARDIAN_MQTT_CA_CERT
+#define ROOM_GUARDIAN_MQTT_CA_CERT ""
+#endif
+
 #ifndef ROOM_GUARDIAN_LDR_DARK_ADC
 #define ROOM_GUARDIAN_LDR_DARK_ADC 800
 #endif
@@ -62,6 +69,7 @@ constexpr char kMqttHost[] = ROOM_GUARDIAN_MQTT_HOST;
 constexpr uint16_t kMqttPort = ROOM_GUARDIAN_MQTT_PORT;
 constexpr char kMqttUsername[] = ROOM_GUARDIAN_MQTT_USERNAME;
 constexpr char kMqttPassword[] = ROOM_GUARDIAN_MQTT_PASSWORD;
+constexpr char kMqttCaCertificate[] = ROOM_GUARDIAN_MQTT_CA_CERT;
 constexpr char kMqttTopicPrefix[] = "smartroom";
 
 // ESP32 DevKit V1 / ESP32-WROOM-32 pin map from the MVP.
@@ -87,6 +95,9 @@ constexpr uint32_t kSensorSampleIntervalMs = 1000;
 constexpr uint32_t kDistanceSampleIntervalMs = 1000;
 constexpr uint32_t kDhtMinimumIntervalMs = 2000;  // DHT11 needs a slower cadence.
 constexpr uint32_t kTelemetryIntervalMs = 2000;   // Kept aligned with the MVP contract.
+constexpr uint32_t kWifiRetryIntervalMs = 10000;
+constexpr uint32_t kMqttRetryIntervalMs = 10000;
+constexpr uint16_t kMqttKeepAliveSeconds = 30;
 constexpr uint32_t kSensorStaleTimeoutMs = 5000;
 constexpr uint32_t kAutomationConfirmMs = 1000;
 constexpr uint32_t kUltrasonicTimeoutUs = 25000;

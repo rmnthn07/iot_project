@@ -4,6 +4,7 @@
 #include "actuators.h"
 #include "automation.h"
 #include "config.h"
+#include "network.h"
 #include "sensors.h"
 #include "telemetry.h"
 
@@ -92,9 +93,10 @@ void setup() {
   automationBegin(millis());
   sensorsBegin();
   Serial.begin(115200);
+  networkBegin();
   Serial.print("Smart Room Guardian booted; device_id=");
   Serial.println(config::kDeviceId);
-  Serial.println("Network transport is reserved for Phase 2; local control is active.");
+  Serial.println("Local control remains active if WiFi or MQTT is unavailable.");
   Serial.println("Send HELP for local serial controls.");
 }
 
@@ -109,5 +111,6 @@ void loop() {
                    readings.brightnessPct, readings.distanceValid,
                    readings.distanceCm, readings.dhtValid, readings.temperatureC);
   logStatus(nowMs);
+  networkUpdate(nowMs, readings, automationState(), actuatorsState(), telemetrySequence);
   yield();
 }
