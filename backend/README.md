@@ -8,7 +8,7 @@ Run from the repository root:
 
     python -m venv backend/.venv
     backend/.venv/Scripts/python -m pip install -r backend/requirements.txt
-    backend/.venv/Scripts/python -m uvicorn app:app --app-dir backend --host 0.0.0.0 --port 8000
+    backend/.venv/Scripts/python -m uvicorn app:app --app-dir backend --host 127.0.0.1 --port 8000
 
 The API maintains state for room-guardian-sim and room-guardian-hw in
 separate namespaces. It exposes GET /api/devices,

@@ -1,6 +1,6 @@
 # Frontend design reference
 
-Phase 3 should take its visual direction from the user-supplied
+Phase 3 takes its visual direction from the user-supplied
 [dashboard-type-2 repository](https://github.com/rmnthn07/dashboard-type-2). Its
 README describes a Next.js App Router and Tailwind dashboard with a warm, glassy
 workspace aesthetic.
@@ -32,5 +32,6 @@ workspace aesthetic.
 - Reduce or remove decorative transitions when the user requests reduced motion;
   live sensor values must remain stable and easy to read while updating.
 
-The repository is a design reference for the later frontend phase. Phase 1 does
-not import its application code or dependencies.
+The dashboard in frontend/ adapts these visual patterns for the room monitoring
+workflow. It does not import the reference repository's application code or
+dependencies.

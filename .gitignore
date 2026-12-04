@@ -13,3 +13,7 @@ firmware/include/config.sim.local.h
 .env
 backend/.venv/
 backend/__pycache__/
+frontend/node_modules/
+frontend/.next/
+frontend/.env.local
+frontend/tsconfig.tsbuildinfo

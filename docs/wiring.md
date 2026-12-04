@@ -106,7 +106,7 @@ credentials, then run from the repository root:
 ```sh
 python -m venv backend/.venv
 backend/.venv/Scripts/python -m pip install -r backend/requirements.txt
-backend/.venv/Scripts/python -m uvicorn app:app --app-dir backend --host 0.0.0.0 --port 8000
+backend/.venv/Scripts/python -m uvicorn app:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
 The API tracks only the two registered devices, rejects invalid or duplicate
@@ -115,6 +115,21 @@ and streams device updates at `/ws/devices`. REST routes are
 `/api/devices`, `/api/devices/{device_id}/state`, and
 `POST /api/devices/{device_id}/commands`. With no broker configured, the API
 starts and reports devices offline.
+
+## Phase 3 dashboard
+
+From the repository root, copy the dashboard environment example and start the
+development server:
+
+    Copy-Item frontend/.env.example frontend/.env.local
+    Set-Location frontend
+    npm install
+    npm run dev
+
+Open http://localhost:3000. The dashboard defaults to the API at
+http://localhost:8000; change NEXT_PUBLIC_API_URL in frontend/.env.local only
+when the API runs elsewhere. Sensor history is kept per device in the browser
+session and is cleared when the page is reloaded.
 
 ## Local serial controls
 
