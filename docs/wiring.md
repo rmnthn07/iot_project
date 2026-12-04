@@ -10,16 +10,13 @@ pio run -e wokwi_sim
 pio run -e hardware
 ```
 
-Both environments compile the same source. They receive different device IDs so
-Phase 2 uses separate MQTT topic namespaces for simulation and hardware. Keep
-Wi-Fi and broker credentials out of Git. For physical credentials, copy
-firmware/include/config.example.h to the ignored
-firmware/include/config.local.h; for Wokwi, copy it to
-firmware/include/config.sim.local.h. Fill in the Wi-Fi, authenticated MQTT
-broker, and broker CA certificate values. The Wokwi profile supplies
-Wokwi-GUEST and an empty Wi-Fi password; set only its broker values in the
-simulation config. A per-device client ID and smartroom/{device_id}/... topics
-keep the two streams separate.
+Both environments compile the same source and send readings directly to the
+FastAPI backend over HTTP. They use separate device IDs, so Simulation and
+Hardware remain separate in the dashboard. Wokwi connects to the local API
+automatically; no simulator setup is needed.
+For physical hardware, copy `firmware/include/config.example.h` to the ignored
+`firmware/include/config.local.h` and set the Wi-Fi name/password plus the
+computer's local IP address.
 
 The Wokwi circuit is in `firmware/diagram.json`, beside the PlatformIO project
 and `firmware/wokwi.toml`. Build the `wokwi_sim` environment before launching
@@ -36,9 +33,9 @@ To run the circuit from the Wokwi VS Code extension:
    PlatformIO panel, or run `pio run -e wokwi_sim` in that folder.
 2. Open `diagram.json` and start the simulator with **Wokwi: Start Simulator**
    from the Command Palette (or the diagram's start button).
-3. For live backend telemetry, configure the same broker host, credentials,
-   and CA certificate in `firmware/include/config.sim.local.h` and
-   `backend/.env`, then start the backend and dashboard as described below.
+3. Start the backend and dashboard as described below. The simulator sends
+   readings to `host.wokwi.internal:8000` through Wokwi for VS Code's bundled
+   IoT gateway.
 
 The extension requires its Wokwi license to be activated. If you keep the
 repository root open in VS Code, choose `firmware/wokwi.toml` once with
@@ -104,37 +101,36 @@ Do not wire mains voltage on a breadboard prototype.
 - Temperature alerts trigger at 35 °C and clear below 33 °C. A sustained
   proximity alert is also enabled at 50 cm. Their buzzer patterns do not use
   `delay()` and temperature has priority if both alerts are active.
-- Serial and MQTT output use the same schema-versioned JSON serializer in
-  `firmware/src/telemetry.cpp`. Wi-Fi and MQTT reconnect independently while
-  local automation keeps running.
-- Each device connects with its own ID and topics under
-  `smartroom/{device_id}/`. The device publishes telemetry and retained online
-  status, subscribes to its command topic, and reports command results on ack.
+- Serial and HTTP output use the same schema-versioned JSON serializer in
+  `firmware/src/telemetry.cpp`. Local automation keeps running if Wi-Fi or the
+  backend is unavailable.
+- Each device sends telemetry to `/api/devices/{device_id}/sync` every two
+  seconds. The same request carries command acknowledgements and receives the
+  next dashboard command.
 
 ## Phase 2 backend
 
-Copy `backend/.env.example` to `backend/.env`, fill in the broker host and
-credentials, then run from the repository root:
+Run the backend from the repository root:
 
 ```sh
 python -m venv backend/.venv
 backend/.venv/Scripts/python -m pip install -r backend/requirements.txt
-backend/.venv/Scripts/python -m uvicorn app:app --app-dir backend --host 127.0.0.1 --port 8000
+backend/.venv/Scripts/python -m uvicorn app:app --app-dir backend --host 0.0.0.0 --port 8000
 ```
 
-The API tracks only the two registered devices, rejects invalid or duplicate
-telemetry, routes commands by device ID, waits for command acknowledgements,
-and streams device updates at `/ws/devices`. REST routes are
-`/api/devices`, `/api/devices/{device_id}/state`, and
-`POST /api/devices/{device_id}/commands`. With no broker configured, the API
-starts and reports devices offline.
+The API tracks the two device IDs separately. It accepts device syncs, queues
+dashboard commands for the next sync, and streams updates at `/ws/devices`.
+The dashboard API URL defaults to `http://localhost:8000`.
+
+For a physical ESP32, find this computer's IPv4 address with `ipconfig` and put
+that address in `ROOM_GUARDIAN_API_HOST` in `firmware/include/config.local.h`.
+Both the ESP32 and computer must be on the same Wi-Fi network. If Windows asks,
+allow Python to accept connections on your private network.
 
 ## Phase 3 dashboard
 
-From the repository root, copy the dashboard environment example and start the
-development server:
+From the repository root, start the dashboard development server:
 
-    Copy-Item frontend/.env.example frontend/.env.local
     Set-Location frontend
     npm install
     npm run dev

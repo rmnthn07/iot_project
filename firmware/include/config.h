@@ -7,12 +7,7 @@
 #if defined(ROOM_GUARDIAN_ALLOW_LOCAL_CONFIG) && __has_include("config.local.h")
 #include "config.local.h"
 #endif
-#if defined(ROOM_GUARDIAN_ALLOW_SIM_LOCAL_CONFIG) && __has_include("config.sim.local.h")
-#include "config.sim.local.h"
-#endif
-
-// Build environments set distinct IDs; shared firmware logic never branches
-// on simulation versus hardware beyond this identity and sensor selection.
+// Build environments set distinct IDs and backend addresses.
 #ifndef ROOM_GUARDIAN_DEVICE_ID
 #define ROOM_GUARDIAN_DEVICE_ID "room-guardian-sim"
 #endif
@@ -33,24 +28,16 @@
 #define ROOM_GUARDIAN_WIFI_PASSWORD ""
 #endif
 
-#ifndef ROOM_GUARDIAN_MQTT_HOST
-#define ROOM_GUARDIAN_MQTT_HOST ""
+#ifndef ROOM_GUARDIAN_API_HOST
+#if defined(ROOM_GUARDIAN_SIMULATION)
+#define ROOM_GUARDIAN_API_HOST "host.wokwi.internal"
+#else
+#define ROOM_GUARDIAN_API_HOST ""
+#endif
 #endif
 
-#ifndef ROOM_GUARDIAN_MQTT_PORT
-#define ROOM_GUARDIAN_MQTT_PORT 8883
-#endif
-
-#ifndef ROOM_GUARDIAN_MQTT_USERNAME
-#define ROOM_GUARDIAN_MQTT_USERNAME ""
-#endif
-
-#ifndef ROOM_GUARDIAN_MQTT_PASSWORD
-#define ROOM_GUARDIAN_MQTT_PASSWORD ""
-#endif
-
-#ifndef ROOM_GUARDIAN_MQTT_CA_CERT
-#define ROOM_GUARDIAN_MQTT_CA_CERT ""
+#ifndef ROOM_GUARDIAN_API_PORT
+#define ROOM_GUARDIAN_API_PORT 8000
 #endif
 
 #ifndef ROOM_GUARDIAN_LDR_DARK_ADC
@@ -65,12 +52,8 @@ namespace config {
 constexpr char kDeviceId[] = ROOM_GUARDIAN_DEVICE_ID;
 constexpr char kWifiSsid[] = ROOM_GUARDIAN_WIFI_SSID;
 constexpr char kWifiPassword[] = ROOM_GUARDIAN_WIFI_PASSWORD;
-constexpr char kMqttHost[] = ROOM_GUARDIAN_MQTT_HOST;
-constexpr uint16_t kMqttPort = ROOM_GUARDIAN_MQTT_PORT;
-constexpr char kMqttUsername[] = ROOM_GUARDIAN_MQTT_USERNAME;
-constexpr char kMqttPassword[] = ROOM_GUARDIAN_MQTT_PASSWORD;
-constexpr char kMqttCaCertificate[] = ROOM_GUARDIAN_MQTT_CA_CERT;
-constexpr char kMqttTopicPrefix[] = "smartroom";
+constexpr char kApiHost[] = ROOM_GUARDIAN_API_HOST;
+constexpr uint16_t kApiPort = ROOM_GUARDIAN_API_PORT;
 
 // ESP32 DevKit V1 / ESP32-WROOM-32 pin map from the MVP.
 constexpr uint8_t kDhtPin = 16;
@@ -96,8 +79,6 @@ constexpr uint32_t kDistanceSampleIntervalMs = 1000;
 constexpr uint32_t kDhtMinimumIntervalMs = 2000;  // DHT11 needs a slower cadence.
 constexpr uint32_t kTelemetryIntervalMs = 2000;   // Kept aligned with the MVP contract.
 constexpr uint32_t kWifiRetryIntervalMs = 10000;
-constexpr uint32_t kMqttRetryIntervalMs = 10000;
-constexpr uint16_t kMqttKeepAliveSeconds = 30;
 constexpr uint32_t kSensorStaleTimeoutMs = 5000;
 constexpr uint32_t kAutomationConfirmMs = 1000;
 constexpr uint32_t kUltrasonicTimeoutUs = 25000;

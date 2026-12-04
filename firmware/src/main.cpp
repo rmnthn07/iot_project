@@ -88,7 +88,7 @@ void handleSerialCommand() {
 
 void setup() {
   // Initialise safe actuator outputs before starting sensors or any future
-  // Wi-Fi/MQTT connection attempts.
+  // Wi-Fi/backend connection attempts.
   actuatorsBegin();
   automationBegin(millis());
   sensorsBegin();
@@ -96,7 +96,7 @@ void setup() {
   networkBegin();
   Serial.print("Smart Room Guardian booted; device_id=");
   Serial.println(config::kDeviceId);
-  Serial.println("Local control remains active if WiFi or MQTT is unavailable.");
+  Serial.println("Local control remains active if Wi-Fi or the backend is unavailable.");
   Serial.println("Send HELP for local serial controls.");
 }
 
