@@ -11,6 +11,9 @@ uint32_t nearConditionStartMs = 0;
 bool proximityAlertConditionActive = false;
 bool proximityConditionStarted = false;
 uint32_t proximityConditionStartMs = 0;
+bool dimConditionActive = false;
+bool dimConditionStarted = false;
+uint32_t dimConditionStartMs = 0;
 
 bool heldFor(uint32_t nowMs, uint32_t startMs) {
   return static_cast<uint32_t>(nowMs - startMs) >= config::kAutomationConfirmMs;
@@ -24,6 +27,8 @@ void updateBuzzer(uint32_t nowMs) {
   } else if (state.proximityAlert) {
     on = (phase < 70U) || (phase >= 150U && phase < 220U) ||
          (phase >= 300U && phase < 370U);
+  } else if (state.brightnessAlert) {
+    on = phase < 100U;
   }
   actuatorsSetBuzzer(on);
 }
@@ -35,6 +40,8 @@ void automationBegin(uint32_t /*nowMs*/) {
   nearConditionStarted = false;
   proximityAlertConditionActive = false;
   proximityConditionStarted = false;
+  dimConditionActive = false;
+  dimConditionStarted = false;
   actuatorsSetLight(false);
   actuatorsSetRelay(false);
   actuatorsSetBuzzer(false);
@@ -105,6 +112,25 @@ void automationUpdate(uint32_t nowMs, bool readingsFresh, bool brightnessValid,
   }
   if (proximityConditionStarted && heldFor(nowMs, proximityConditionStartMs)) {
     state.proximityAlert = true;
+  }
+
+  const bool dimForAlert = readingsFresh && brightnessValid &&
+                           isfinite(brightnessPct) &&
+                           brightnessPct <= config::kDarkThresholdPct;
+  if (!dimForAlert) {
+    dimConditionActive = false;
+    dimConditionStarted = false;
+    if (!readingsFresh || !brightnessValid || !isfinite(brightnessPct) ||
+        brightnessPct >= config::kBrightnessAlertResetPct) {
+      state.brightnessAlert = false;
+    }
+  } else if (!dimConditionActive) {
+    dimConditionActive = true;
+    dimConditionStarted = true;
+    dimConditionStartMs = nowMs;
+  }
+  if (dimConditionStarted && heldFor(nowMs, dimConditionStartMs)) {
+    state.brightnessAlert = true;
   }
 
   updateBuzzer(nowMs);

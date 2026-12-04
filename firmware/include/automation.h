@@ -8,6 +8,7 @@ struct AutomationState {
   AutomationMode mode = AutomationMode::Auto;
   bool temperatureAlert = false;
   bool proximityAlert = false;
+  bool brightnessAlert = false;
   bool lightOn = false;
 };
 

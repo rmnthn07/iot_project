@@ -217,6 +217,21 @@ async def sync_device(device_id: str, body: DeviceSync) -> dict[str, Any]:
     return {"command": queued_command(device_id)}
 
 
+@app.post("/api/devices/{device_id}/commands/ack")
+async def acknowledge_command(device_id: str, ack: CommandAck) -> dict[str, bool]:
+    if device_id not in devices:
+        raise HTTPException(status_code=404, detail="Unknown device")
+    pending = pending_commands.get(ack.command_id)
+    if pending is None or pending[0] != device_id:
+        return {"accepted": False}
+    future = pending[1]
+    result = ack.model_dump(mode="json")
+    if not future.done():
+        future.set_result(result)
+    enqueue_event({"type": "ack", "device_id": device_id, **result})
+    return {"accepted": True}
+
+
 @app.post("/api/devices/{device_id}/commands")
 async def send_command(device_id: str, command: CommandRequest) -> dict[str, Any]:
     if device_id not in devices:

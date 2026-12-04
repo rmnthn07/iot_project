@@ -77,6 +77,31 @@ void handleCommand(JsonVariantConst command) {
   }
 }
 
+bool postPendingAck() {
+  if (!hasPendingAck) return true;
+  char url[192]{};
+  const int urlLength = snprintf(url, sizeof(url),
+      "http://%s:%u/api/devices/%s/commands/ack",
+      config::kApiHost, static_cast<unsigned>(config::kApiPort), config::kDeviceId);
+  if (urlLength <= 0 || static_cast<size_t>(urlLength) >= sizeof(url)) return false;
+
+  WiFiClient client;
+  HTTPClient http;
+  http.setConnectTimeout(1200);
+  http.setTimeout(1200);
+  if (!http.begin(client, url)) return false;
+  http.addHeader("Content-Type", "application/json");
+  const int status = http.POST(reinterpret_cast<uint8_t*>(pendingAck), strlen(pendingAck));
+  http.end();
+  if (status < 200 || status >= 300) {
+    Serial.printf("NET command ack failed (%d); will retry\n", status);
+    return false;
+  }
+  hasPendingAck = false;
+  pendingAck[0] = '\0';
+  return true;
+}
+
 bool syncWithBackend(uint32_t nowMs, const SensorReadings& readings,
                      const AutomationState& automation,
                      const ActuatorState& actuators, uint32_t sequence) {
@@ -133,7 +158,10 @@ bool syncWithBackend(uint32_t nowMs, const SensorReadings& readings,
     return true;
   }
   JsonVariantConst command = response["command"];
-  if (command.is<JsonObjectConst>()) handleCommand(command);
+  if (command.is<JsonObjectConst>()) {
+    handleCommand(command);
+    postPendingAck();
+  }
   return true;
 }
 }  // namespace

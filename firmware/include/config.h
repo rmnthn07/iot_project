@@ -77,13 +77,14 @@ constexpr uint16_t kLdrBrightAdc = ROOM_GUARDIAN_LDR_BRIGHT_ADC;
 constexpr uint32_t kSensorSampleIntervalMs = 1000;
 constexpr uint32_t kDistanceSampleIntervalMs = 1000;
 constexpr uint32_t kDhtMinimumIntervalMs = 2000;  // DHT11 needs a slower cadence.
-constexpr uint32_t kTelemetryIntervalMs = 2000;   // Kept aligned with the MVP contract.
+constexpr uint32_t kTelemetryIntervalMs = 1000;
 constexpr uint32_t kWifiRetryIntervalMs = 10000;
 constexpr uint32_t kSensorStaleTimeoutMs = 5000;
 constexpr uint32_t kAutomationConfirmMs = 1000;
 constexpr uint32_t kUltrasonicTimeoutUs = 25000;
 
 constexpr float kDarkThresholdPct = 30.0F;
+constexpr float kBrightnessAlertResetPct = 35.0F;
 constexpr float kProximityThresholdCm = 100.0F;
 constexpr float kProximityAlertThresholdCm = 50.0F;
 constexpr float kHighTemperatureC = 35.0F;

@@ -3,7 +3,7 @@
 import {
   Activity, AlertTriangle, ArrowUpRight, Bell, Check, ChevronDown,
   CircleHelp, Clock3, Cpu, Droplets, Gauge, Home, Lightbulb, LoaderCircle,
-  Radio, RefreshCw, ShieldCheck, SlidersHorizontal, Sun, Thermometer,
+  Radio, RefreshCw, ShieldCheck, SlidersHorizontal, Sun, Thermometer, X,
   Wifi, WifiOff, Zap,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -48,6 +48,12 @@ type CommandState = {
   target: CommandTarget;
   state: "pending" | "success" | "failed";
   message: string;
+};
+type LiveNotification = {
+  id: number;
+  title: string;
+  message: string;
+  kind: "info" | "success" | "warning";
 };
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
@@ -245,24 +251,82 @@ export default function Dashboard() {
   const [socketConnected, setSocketConnected] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [clock, setClock] = useState<Date | null>(null);
+  const [notifications, setNotifications] = useState<LiveNotification[]>([]);
   const selectedRef = useRef<DeviceId>(deviceId);
+  const latestDevicesRef = useRef(devices);
+  const knownDevicesRef = useRef(new Set<DeviceId>());
+  const notificationIdRef = useRef(0);
+  const notificationDedupeRef = useRef(new Map<string, number>());
   const updateRef = useRef<(snapshot: DeviceSnapshot) => void>(() => undefined);
   selectedRef.current = deviceId;
 
+  const notify = useCallback((
+    title: string,
+    message: string,
+    kind: LiveNotification["kind"] = "info",
+    dedupeKey?: string,
+  ) => {
+    const now = Date.now();
+    if (dedupeKey) {
+      const previous = notificationDedupeRef.current.get(dedupeKey);
+      if (previous && now - previous < 6000) return;
+      notificationDedupeRef.current.set(dedupeKey, now);
+    }
+    const id = ++notificationIdRef.current;
+    setNotifications((current) => [...current, { id, title, message, kind }].slice(-4));
+    window.setTimeout(() => setNotifications((current) => current.filter((item) => item.id !== id)), 6500);
+  }, []);
+
   const applySnapshot = useCallback((snapshot: DeviceSnapshot) => {
     const id = snapshot.device_id;
+    const previous = latestDevicesRef.current[id];
+    const alreadyKnown = knownDevicesRef.current.has(id);
+    const oldTelemetry = previous.telemetry;
+    const incoming = snapshot.telemetry;
+    if (oldTelemetry && incoming && incoming.uptime_ms >= oldTelemetry.uptime_ms && incoming.sequence < oldTelemetry.sequence) return;
+
+    if (alreadyKnown && previous.status !== snapshot.status) {
+      notify(DEVICE_LABEL[id], `Device is ${snapshot.status}.`, snapshot.status === "online" ? "success" : "warning", `status:${id}:${snapshot.status}`);
+    }
+    if (alreadyKnown && incoming) {
+      if (!oldTelemetry) {
+        notify(DEVICE_LABEL[id], "First sensor readings received.", "success", `reading:${id}:${incoming.sequence}`);
+      } else if (incoming.sequence !== oldTelemetry.sequence) {
+        const changes: string[] = [];
+        const sensorFields: { key: SensorKey; label: string; unit: string }[] = [
+          { key: "temperature_c", label: "Temperature", unit: "°C" },
+          { key: "humidity_pct", label: "Humidity", unit: "%" },
+          { key: "brightness_pct", label: "Brightness", unit: "%" },
+          { key: "distance_cm", label: "Proximity", unit: "cm" },
+        ];
+        sensorFields.forEach(({ key, label, unit }) => {
+          if (incoming[key] !== oldTelemetry[key] && incoming[key] != null) {
+            changes.push(`${label}: ${formatValue(incoming[key])}${unit}`);
+          }
+        });
+        if (incoming.light_on !== oldTelemetry.light_on) changes.push(`Light ${incoming.light_on ? "turned on" : "turned off"}`);
+        if (incoming.relay_on !== oldTelemetry.relay_on) changes.push(`Relay ${incoming.relay_on ? "turned on" : "turned off"}`);
+        if (incoming.automation_mode !== oldTelemetry.automation_mode) changes.push(`Automation set to ${incoming.automation_mode}`);
+        if (changes.length) {
+          notify(DEVICE_LABEL[id] + " updated", changes.join(" · "), "info", `reading:${id}:${incoming.sequence}`);
+        }
+        if (incoming.alert.active && (!oldTelemetry.alert.active || incoming.alert.code !== oldTelemetry.alert.code)) {
+          notify("Room alert", incoming.alert.message || "A room alert is active.", "warning", `alert:${id}:${incoming.sequence}`);
+        } else if (!incoming.alert.active && oldTelemetry.alert.active) {
+          notify("Room alert cleared", oldTelemetry.alert.message || "The room condition returned to normal.", "success", `alert-cleared:${id}:${incoming.sequence}`);
+        }
+      }
+    }
+    latestDevicesRef.current = { ...latestDevicesRef.current, [id]: snapshot };
+    knownDevicesRef.current.add(id);
     setDevices((current) => {
-      const previous = current[id];
-      const oldTelemetry = previous.telemetry;
-      const incoming = snapshot.telemetry;
-      if (oldTelemetry && incoming && incoming.uptime_ms >= oldTelemetry.uptime_ms && incoming.sequence < oldTelemetry.sequence) return current;
       return { ...current, [id]: snapshot };
     });
     if (snapshot.telemetry) {
       setHistories((current) => ({ ...current, [id]: appendHistory(current[id], snapshot.telemetry, snapshot.last_seen) }));
     }
     if (selectedRef.current === id) setReadyDeviceId(id);
-  }, []);
+  }, [notify]);
   updateRef.current = applySnapshot;
 
   useEffect(() => {
@@ -289,12 +353,21 @@ export default function Dashboard() {
         try {
           const event: unknown = JSON.parse(message.data);
           if (!event || typeof event !== "object") return;
-          const value = event as { type?: string; devices?: unknown[] };
+          const value = event as {
+            type?: string;
+            devices?: unknown[];
+            device_id?: DeviceId;
+            command_id?: string;
+            success?: boolean;
+            message?: string;
+          };
           if (value.type === "snapshot" && Array.isArray(value.devices)) {
             value.devices.forEach((item) => {
               const snapshot = asSnapshot(item);
               if (snapshot) updateRef.current(snapshot);
             });
+          } else if (value.type === "ack" && (value.device_id === "room-guardian-sim" || value.device_id === "room-guardian-hw")) {
+            notify(DEVICE_LABEL[value.device_id], value.message || (value.success ? "Command acknowledged." : "Command rejected."), value.success ? "success" : "warning", value.command_id ? `command:${value.command_id}` : undefined);
           } else {
             const snapshot = asSnapshot(value);
             if (snapshot) updateRef.current(snapshot);
@@ -313,7 +386,7 @@ export default function Dashboard() {
     };
     connect();
     return () => { active = false; window.clearTimeout(reconnectTimer); socket?.close(); };
-  }, []);
+  }, [notify]);
 
   useEffect(() => {
     let active = true;
@@ -345,13 +418,14 @@ export default function Dashboard() {
         if (!active || (error instanceof DOMException && error.name === "AbortError")) return;
         setApiReachable(false);
         setReadyDeviceId(deviceId);
-        setDevices((current) => ({
-          ...current,
-          [deviceId]: {
-            ...current[deviceId],
-            status: current[deviceId].telemetry ? "stale" : "offline",
-          },
-        }));
+        const previous = latestDevicesRef.current[deviceId];
+        const status: DeviceStatus = previous.telemetry ? "stale" : "offline";
+        if (knownDevicesRef.current.has(deviceId) && previous.status !== status) {
+          notify(DEVICE_LABEL[deviceId], `Device is ${status}.`, "warning", `status:${deviceId}:${status}`);
+        }
+        const updated = { ...previous, status };
+        latestDevicesRef.current = { ...latestDevicesRef.current, [deviceId]: updated };
+        setDevices((current) => ({ ...current, [deviceId]: updated }));
         setApiError(error instanceof Error ? error.message : "Could not reach the backend.");
       } finally {
         refreshing = false;
@@ -360,7 +434,7 @@ export default function Dashboard() {
     void refresh();
     const interval = window.setInterval(() => void refresh(), 7000);
     return () => { active = false; controller?.abort(); window.clearInterval(interval); };
-  }, [deviceId, applySnapshot]);
+  }, [deviceId, applySnapshot, notify]);
 
   const currentDevice = readyDeviceId === deviceId ? devices[deviceId] : null;
   const telemetry = currentDevice?.telemetry ?? null;
@@ -382,15 +456,19 @@ export default function Dashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ target, action: "SET", value }),
       });
-      const result = await response.json().catch(() => ({})) as { success?: boolean; message?: string; detail?: string };
+      const result = await response.json().catch(() => ({})) as { success?: boolean; message?: string; detail?: string; command_id?: string };
       if (!response.ok) throw new Error(result.detail || "Command failed (" + response.status + ")");
       if (!result.success) {
         setCommandState({ deviceId, target, state: "failed", message: result.message || "The device rejected the command." });
+        notify(DEVICE_LABEL[deviceId], result.message || "The device rejected the command.", "warning", result.command_id ? `command:${result.command_id}` : undefined);
         return;
       }
       setCommandState({ deviceId, target, state: "success", message: result.message || "Command acknowledged." });
+      notify(DEVICE_LABEL[deviceId], result.message || "Command acknowledged.", "success", result.command_id ? `command:${result.command_id}` : undefined);
     } catch (error) {
-      setCommandState({ deviceId, target, state: "failed", message: error instanceof Error ? error.message : "Command could not be sent." });
+      const message = error instanceof Error ? error.message : "Command could not be sent.";
+      setCommandState({ deviceId, target, state: "failed", message });
+      notify(DEVICE_LABEL[deviceId], message, "warning");
     }
   };
 
@@ -423,6 +501,15 @@ export default function Dashboard() {
       </aside>
 
       <div className="workspace">
+        <div className="notification-stack" role="status" aria-live="polite" aria-atomic="false">
+          {notifications.map((notification) => (
+            <article className={`live-notification notification-${notification.kind}`} key={notification.id}>
+              <span className="live-notification-mark">{notification.kind === "warning" ? <AlertTriangle size={16} /> : notification.kind === "success" ? <Check size={16} /> : <Activity size={16} />}</span>
+              <div><strong>{notification.title}</strong><span>{notification.message}</span></div>
+              <button onClick={() => setNotifications((current) => current.filter((item) => item.id !== notification.id))} aria-label="Dismiss notification"><X size={15} /></button>
+            </article>
+          ))}
+        </div>
         <header className="topbar">
           <div className="workspace-label"><span className="workspace-kicker">HOME MONITORING</span><span className="workspace-separator">/</span><span className="workspace-current">Overview</span></div>
           <div className="topbar-actions">
@@ -517,7 +604,7 @@ export default function Dashboard() {
                   ? activeAlerts.map((alert) => <div className="alert-item" key={String(alert.sequence) + "-" + alert.at}><span className="alert-mark"><AlertTriangle size={16} /></span><div><strong>{alert.message}</strong><span>Active · {formatRelativeTime(alert.at)}</span></div><ArrowUpRight size={15} className="alert-arrow" /></div>)
                   : recentAlerts.map((alert) => <div className="alert-item alert-cleared" key={String(alert.sequence) + "-" + alert.at}><span className="alert-mark"><Check size={16} /></span><div><strong>{alert.alert.message || "Room alert"}</strong><span>Cleared · {formatRelativeTime(alert.at)}</span></div><Check size={15} className="alert-arrow" /></div>)}</div>
               ) : (
-                <div className="all-clear"><span className="all-clear-icon">{reading ? <Check size={19} /> : <Clock3 size={19} />}</span><div><strong>{reading ? "All clear" : "No alert data yet"}</strong><span>{reading ? "No active temperature or proximity alerts." : "Alerts appear when a device reports a reading."}</span></div></div>
+                <div className="all-clear"><span className="all-clear-icon">{reading ? <Check size={19} /> : <Clock3 size={19} />}</span><div><strong>{reading ? "All clear" : "No alert data yet"}</strong><span>{reading ? "No active temperature, proximity, or dim brightness alerts." : "Alerts appear when a device reports a reading."}</span></div></div>
               )}
               <div className="alert-note"><ShieldCheck size={14} />Local alerts continue even when the dashboard is closed.</div>
             </article>

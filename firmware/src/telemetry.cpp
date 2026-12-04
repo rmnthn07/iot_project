@@ -46,13 +46,17 @@ size_t telemetrySerialize(const SensorReadings& readings,
   document["automation_mode"] = automationModeName();
 
   JsonObject alert = document.createNestedObject("alert");
-  alert["active"] = automation.temperatureAlert || automation.proximityAlert;
+  alert["active"] = automation.temperatureAlert || automation.proximityAlert ||
+                     automation.brightnessAlert;
   if (automation.temperatureAlert) {
     alert["code"] = "temperature_high";
     alert["message"] = "Temperature above threshold";
   } else if (automation.proximityAlert) {
     alert["code"] = "proximity_near";
     alert["message"] = "Object within proximity alert distance";
+  } else if (automation.brightnessAlert) {
+    alert["code"] = "brightness_low";
+    alert["message"] = "Room brightness is dim (30% or lower)";
   } else {
     alert["code"] = nullptr;
     alert["message"] = nullptr;
