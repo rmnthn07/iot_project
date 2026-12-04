@@ -30,6 +30,12 @@ pio run -e wokwi_sim
 pio run -e hardware
 ```
 
+To launch the simulation in VS Code, open `firmware/`, build `wokwi_sim`,
+open `diagram.json`, and run **Wokwi: Start Simulator**. For telemetry to reach
+the dashboard, configure the same MQTT broker in the ignored
+`firmware/include/config.sim.local.h` and `backend/.env`, then start the API
+and frontend using [the run guide](docs/wiring.md).
+
 Both builds share the same source and GPIO map. The Wokwi profile models a DHT22;
 physical hardware uses the MVP's DHT11. See [wiring and setup](docs/wiring.md)
 for sensor calibration, broker configuration, and the Wokwi run steps.

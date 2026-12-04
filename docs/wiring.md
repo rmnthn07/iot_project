@@ -21,26 +21,39 @@ Wokwi-GUEST and an empty Wi-Fi password; set only its broker values in the
 simulation config. A per-device client ID and smartroom/{device_id}/... topics
 keep the two streams separate.
 
-The Wokwi circuit is in `firmware/wokwi/diagram.json`. Build the `wokwi_sim`
-environment before launching it in Wokwi. The Wokwi component catalogue has a
+The Wokwi circuit is in `firmware/diagram.json`, beside the PlatformIO project
+and `firmware/wokwi.toml`. Build the `wokwi_sim` environment before launching
+it in Wokwi. The Wokwi component catalogue has a
 DHT22 model rather than a DHT11 model, so the simulation profile selects the
 DHT22 driver while the physical `hardware` profile uses DHT11. Sensor drivers
 and control logic stay shared; only the environment-specific sensor type and
 device identity differ. Treat simulated DHT readings as interface validation,
 not DHT11 timing validation.
 
-To validate or run the local circuit, use the official Wokwi CLI from the
-`firmware/wokwi` project directory:
+To run the circuit from the Wokwi VS Code extension:
+
+1. Open the `firmware` folder in VS Code and build `wokwi_sim` from its
+   PlatformIO panel, or run `pio run -e wokwi_sim` in that folder.
+2. Open `diagram.json` and start the simulator with **Wokwi: Start Simulator**
+   from the Command Palette (or the diagram's start button).
+3. For live backend telemetry, configure the same broker host, credentials,
+   and CA certificate in `firmware/include/config.sim.local.h` and
+   `backend/.env`, then start the backend and dashboard as described below.
+
+The extension requires its Wokwi license to be activated. If you keep the
+repository root open in VS Code, choose `firmware/wokwi.toml` once with
+**Wokwi: Select Config File**.
+
+To optionally validate the local circuit with the official Wokwi CLI, run from
+the `firmware` directory:
 
 ```sh
 wokwi-cli lint
-wokwi-cli .
 ```
 
-The CLI simulation command requires a Wokwi CI token in `WOKWI_CLI_TOKEN`;
-diagram linting does not. The checked-in diagram passes the current linter with
-one informational notice: Wokwi marks its official ESP32 DevKit C V4 board
-symbol as an undocumented part type. The pin connections themselves validate.
+The CLI simulation command (`wokwi-cli .`) is optional and requires a Wokwi CI
+token in `WOKWI_CLI_TOKEN`; the VS Code extension workflow does not use that
+CLI token.
 
 ## Physical pin map
 
